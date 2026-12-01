@@ -1,19 +1,30 @@
 import bcrypt from 'bcryptjs';
-import { db, initSchema } from './db.js';
+import { initSchema, query, queryOne } from './db.js';
 
-export function seedDatabase() {
-  initSchema();
+let seedPromise: Promise<void> | null = null;
 
-  // 1. Seed default admin (credentials stored securely, not exposed on public site)
-  const adminCount = db.prepare('SELECT COUNT(*) as count FROM admins').get() as { count: number };
-  if (adminCount.count === 0) {
+export function ensureSeeded(): Promise<void> {
+  if (!seedPromise) {
+    seedPromise = runSeed().catch((err) => {
+      seedPromise = null;
+      throw err;
+    });
+  }
+  return seedPromise;
+}
+
+async function runSeed(): Promise<void> {
+  await initSchema();
+
+  // 1. Seed default admin
+  const adminCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM admins');
+  if (Number(adminCount?.count || 0) === 0) {
     const defaultEmail = process.env.ADMIN_EMAIL || 'admin@vortexdance.in';
     const defaultPassword = process.env.ADMIN_PASSWORD || 'VortexAdmin@2026';
     const hash = bcrypt.hashSync(defaultPassword, 10);
-    db.prepare('INSERT INTO admins (email, password_hash, name) VALUES (?, ?, ?)').run(
-      defaultEmail,
-      hash,
-      'Academy Director'
+    await query(
+      'INSERT INTO admins (email, password_hash, name) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING',
+      [defaultEmail, hash, 'Academy Director']
     );
   }
 
@@ -64,14 +75,16 @@ export function seedDatabase() {
     accent_color: 'purple',
   };
 
-  const insertSetting = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
   for (const [key, value] of Object.entries(defaultSettings)) {
-    insertSetting.run(key, value);
+    await query(
+      'INSERT INTO site_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING',
+      [key, value]
+    );
   }
 
   // 3. Seed 8 Dance Classes
-  const classCount = db.prepare('SELECT COUNT(*) as count FROM dance_classes').get() as { count: number };
-  if (classCount.count === 0) {
+  const classCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM dance_classes');
+  if (Number(classCount?.count || 0) === 0) {
     const classes = [
       {
         title: 'Hip-Hop',
@@ -195,16 +208,18 @@ export function seedDatabase() {
       },
     ];
 
-    const stmt = db.prepare(`
-      INSERT INTO dance_classes (title, slug, short_description, full_description, image_url, level, age_group, duration, monthly_fee, featured, sort_order)
-      VALUES (@title, @slug, @short_description, @full_description, @image_url, @level, @age_group, @duration, @monthly_fee, @featured, @sort_order)
-    `);
-    for (const c of classes) stmt.run(c);
+    for (const c of classes) {
+      await query(
+        `INSERT INTO dance_classes (title, slug, short_description, full_description, image_url, level, age_group, duration, monthly_fee, featured, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (slug) DO NOTHING`,
+        [c.title, c.slug, c.short_description, c.full_description, c.image_url, c.level, c.age_group, c.duration, c.monthly_fee, c.featured, c.sort_order]
+      );
+    }
   }
 
   // 4. Seed Instructors
-  const instCount = db.prepare('SELECT COUNT(*) as count FROM instructors').get() as { count: number };
-  if (instCount.count === 0) {
+  const instCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM instructors');
+  if (Number(instCount?.count || 0) === 0) {
     const instructors = [
       {
         name: 'Aarav Mehta',
@@ -243,276 +258,145 @@ export function seedDatabase() {
         sort_order: 4,
       },
     ];
-    const stmt = db.prepare(`
-      INSERT INTO instructors (name, specialisation, experience, bio, image_url, instagram_url, sort_order)
-      VALUES (@name, @specialisation, @experience, @bio, @image_url, @instagram_url, @sort_order)
-    `);
-    for (const inst of instructors) stmt.run(inst);
+    for (const inst of instructors) {
+      await query(
+        `INSERT INTO instructors (name, specialisation, experience, bio, image_url, instagram_url, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [inst.name, inst.specialisation, inst.experience, inst.bio, inst.image_url, inst.instagram_url, inst.sort_order]
+      );
+    }
   }
 
   // 5. Seed Timetable Batches
-  const batchCount = db.prepare('SELECT COUNT(*) as count FROM timetable_batches').get() as { count: number };
-  if (batchCount.count === 0) {
+  const batchCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM timetable_batches');
+  if (Number(batchCount?.count || 0) === 0) {
     const batches = [
-      {
-        dance_style: 'Hip-Hop',
-        days: 'Mon / Wed / Fri',
-        timings: '6:30 PM – 7:30 PM',
-        instructor_name: 'Aarav Mehta',
-        age_group: '12+ Years',
-        available_slots: 6,
-        total_slots: 18,
-        level: 'Beginner & Intermediate',
-      },
-      {
-        dance_style: 'Contemporary',
-        days: 'Tue / Thu / Sat',
-        timings: '7:00 PM – 8:15 PM',
-        instructor_name: 'Naina Kapoor',
-        age_group: '14+ Years',
-        available_slots: 4,
-        total_slots: 15,
-        level: 'All Levels',
-      },
-      {
-        dance_style: 'Bollywood',
-        days: 'Tue / Thu / Sat',
-        timings: '6:00 PM – 7:00 PM',
-        instructor_name: 'Rohan Malhotra',
-        age_group: '10+ Years & Adults',
-        available_slots: 8,
-        total_slots: 20,
-        level: 'All Levels',
-      },
-      {
-        dance_style: 'Freestyle',
-        days: 'Mon / Wed / Fri',
-        timings: '7:45 PM – 8:45 PM',
-        instructor_name: 'Aarav Mehta',
-        age_group: '15+ Years',
-        available_slots: 5,
-        total_slots: 16,
-        level: 'Intermediate',
-      },
-      {
-        dance_style: 'Classical Dance',
-        days: 'Sat / Sun',
-        timings: '9:30 AM – 10:45 AM',
-        instructor_name: 'Meera Iyer',
-        age_group: '6+ Years & Adults',
-        available_slots: 7,
-        total_slots: 15,
-        level: 'Beginner to Advanced',
-      },
-      {
-        dance_style: 'Kids Dance Classes',
-        days: 'Tue / Thu / Sat',
-        timings: '4:30 PM – 5:20 PM',
-        instructor_name: 'Meera Iyer',
-        age_group: '4 – 11 Years',
-        available_slots: 5,
-        total_slots: 16,
-        level: 'Beginner',
-      },
-      {
-        dance_style: 'Zumba / Fitness Dance',
-        days: 'Mon – Fri',
-        timings: '7:00 AM – 7:55 AM',
-        instructor_name: 'Rohan Malhotra',
-        age_group: '16+ Years',
-        available_slots: 9,
-        total_slots: 22,
-        level: 'All Levels',
-      },
-      {
-        dance_style: 'Wedding Choreography',
-        days: 'By Appointment',
-        timings: 'Flexible Studio Slots',
-        instructor_name: 'Rohan Malhotra',
-        age_group: 'All Ages',
-        available_slots: 3,
-        total_slots: 6,
-        level: 'Custom Private',
-      },
+      ['Hip-Hop', 'Mon / Wed / Fri', '6:30 PM – 7:30 PM', 'Aarav Mehta', '12+ Years', 6, 18, 'Beginner & Intermediate'],
+      ['Contemporary', 'Tue / Thu / Sat', '7:00 PM – 8:15 PM', 'Naina Kapoor', '14+ Years', 4, 15, 'All Levels'],
+      ['Bollywood', 'Tue / Thu / Sat', '6:00 PM – 7:00 PM', 'Rohan Malhotra', '10+ Years & Adults', 8, 20, 'All Levels'],
+      ['Freestyle', 'Mon / Wed / Fri', '7:45 PM – 8:45 PM', 'Aarav Mehta', '15+ Years', 5, 16, 'Intermediate'],
+      ['Classical Dance', 'Sat / Sun', '9:30 AM – 10:45 AM', 'Meera Iyer', '6+ Years & Adults', 7, 15, 'Beginner to Advanced'],
+      ['Kids Dance Classes', 'Tue / Thu / Sat', '4:30 PM – 5:20 PM', 'Meera Iyer', '4 – 11 Years', 5, 16, 'Beginner'],
+      ['Zumba / Fitness Dance', 'Mon – Fri', '7:00 AM – 7:55 AM', 'Rohan Malhotra', '16+ Years', 9, 22, 'All Levels'],
+      ['Wedding Choreography', 'By Appointment', 'Flexible Studio Slots', 'Rohan Malhotra', 'All Ages', 3, 6, 'Custom Private'],
     ];
-    const stmt = db.prepare(`
-      INSERT INTO timetable_batches (dance_style, days, timings, instructor_name, age_group, available_slots, total_slots, level)
-      VALUES (@dance_style, @days, @timings, @instructor_name, @age_group, @available_slots, @total_slots, @level)
-    `);
-    for (const b of batches) stmt.run(b);
+    for (const b of batches) {
+      await query(
+        `INSERT INTO timetable_batches (dance_style, days, timings, instructor_name, age_group, available_slots, total_slots, level)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        b
+      );
+    }
   }
 
   // 6. Seed Gallery
-  const galCount = db.prepare('SELECT COUNT(*) as count FROM gallery_items').get() as { count: number };
-  if (galCount.count === 0) {
+  const galCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM gallery_items');
+  if (Number(galCount?.count || 0) === 0) {
     const items = [
-      {
-        title: 'Annual Showcase Finale',
-        category: 'Performances',
-        image_url: '/images/hero-dance.jpg',
-        caption: 'Full-company contemporary & urban fusion finale under stage lights.',
-        featured: 1,
-        sort_order: 1,
-      },
-      {
-        title: 'Street Cypher Lab',
-        category: 'Studio Sessions',
-        image_url: '/images/class-hiphop.jpg',
-        caption: 'Friday night Hip-Hop freestyle intensive in Studio A.',
-        featured: 1,
-        sort_order: 2,
-      },
-      {
-        title: 'National Stage Qualifiers',
-        category: 'Competitions',
-        image_url: '/images/class-contemporary.jpg',
-        caption: 'Contemporary duet earning top honors at the National Dance Fest.',
-        featured: 1,
-        sort_order: 3,
-      },
-      {
-        title: 'Sangeet & Festive Gala',
-        category: 'Events',
-        image_url: '/images/class-bollywood.jpg',
-        caption: 'High-voltage Bollywood showcase with 30+ performers.',
-        featured: 0,
-        sort_order: 4,
-      },
-      {
-        title: 'Junior Crew Spotlight',
-        category: 'Student Performances',
-        image_url: '/images/class-kids.jpg',
-        caption: 'Our Kids Batch shining on stage at the Winter Recital.',
-        featured: 0,
-        sort_order: 5,
-      },
-      {
-        title: 'Classical Arangetram Prep',
-        category: 'Studio Sessions',
-        image_url: '/images/class-classical.jpg',
-        caption: 'Focused mudra and rhythm refinement in our mirrored studio.',
-        featured: 0,
-        sort_order: 6,
-      },
-      {
-        title: 'Morning Sweat & Rhythm',
-        category: 'Studio Sessions',
-        image_url: '/images/class-zumba.jpg',
-        caption: '7 AM Zumba & Fitness Dance community energy.',
-        featured: 0,
-        sort_order: 7,
-      },
-      {
-        title: 'Main Studio Floor',
-        category: 'Events',
-        image_url: '/images/about-studio.jpg',
-        caption: 'Sprung hardwood floors and acoustic lighting at Vortex.',
-        featured: 0,
-        sort_order: 8,
-      },
+      ['Annual Showcase Finale', 'Performances', '/images/hero-dance.jpg', 'Full-company contemporary & urban fusion finale under stage lights.', 1, 1],
+      ['Street Cypher Lab', 'Studio Sessions', '/images/class-hiphop.jpg', 'Friday night Hip-Hop freestyle intensive in Studio A.', 1, 2],
+      ['National Stage Qualifiers', 'Competitions', '/images/class-contemporary.jpg', 'Contemporary duet earning top honors at the National Dance Fest.', 1, 3],
+      ['Sangeet & Festive Gala', 'Events', '/images/class-bollywood.jpg', 'High-voltage Bollywood showcase with 30+ performers.', 0, 4],
+      ['Junior Crew Spotlight', 'Student Performances', '/images/class-kids.jpg', 'Our Kids Batch shining on stage at the Winter Recital.', 0, 5],
+      ['Classical Arangetram Prep', 'Studio Sessions', '/images/class-classical.jpg', 'Focused mudra and rhythm refinement in our mirrored studio.', 0, 6],
+      ['Morning Sweat & Rhythm', 'Studio Sessions', '/images/class-zumba.jpg', '7 AM Zumba & Fitness Dance community energy.', 0, 7],
+      ['Main Studio Floor', 'Events', '/images/about-studio.jpg', 'Sprung hardwood floors and acoustic lighting at Vortex.', 0, 8],
     ];
-    const stmt = db.prepare(`
-      INSERT INTO gallery_items (title, category, image_url, caption, featured, sort_order)
-      VALUES (@title, @category, @image_url, @caption, @featured, @sort_order)
-    `);
-    for (const g of items) stmt.run(g);
+    for (const g of items) {
+      await query(
+        `INSERT INTO gallery_items (title, category, image_url, caption, featured, sort_order) VALUES ($1, $2, $3, $4, $5, $6)`,
+        g
+      );
+    }
   }
 
-  // 7. Seed Testimonials (clearly marked as sample)
-  const testCount = db.prepare('SELECT COUNT(*) as count FROM testimonials').get() as { count: number };
-  if (testCount.count === 0) {
+  // 7. Seed Testimonials
+  const testCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM testimonials');
+  if (Number(testCount?.count || 0) === 0) {
     const testimonials = [
-      {
-        name: 'Ananya Sharma',
-        role: 'Student — Contemporary & Hip-Hop',
-        rating: 5,
-        quote:
-          'Joining Vortex completely transformed my confidence. The instructors break down complex choreography with patience while pushing you to perform like a pro.',
-        is_sample: 1,
-      },
-      {
-        name: 'Vikram & Priya Nair',
-        role: 'Parents — Kids Dance Batch',
-        rating: 5,
-        quote:
-          'Our 8-year-old counts down the hours to every Saturday class. The studio is spotless, safe, and the energy is unmatched.',
-        is_sample: 1,
-      },
-      {
-        name: 'Siddharth Rao',
-        role: 'Client — Wedding Choreography',
-        rating: 5,
-        quote:
-          'Rohan choreographed our entire sangeet in just 10 days—even our non-dancer relatives looked incredible on stage!',
-        is_sample: 1,
-      },
+      [
+        'Ananya Sharma',
+        'Student — Contemporary & Hip-Hop',
+        5,
+        'Joining Vortex completely transformed my confidence. The instructors break down complex choreography with patience while pushing you to perform like a pro.',
+        1,
+      ],
+      [
+        'Vikram & Priya Nair',
+        'Parents — Kids Dance Batch',
+        5,
+        'Our 8-year-old counts down the hours to every Saturday class. The studio is spotless, safe, and the energy is unmatched.',
+        1,
+      ],
+      [
+        'Siddharth Rao',
+        'Client — Wedding Choreography',
+        5,
+        'Rohan choreographed our entire sangeet in just 10 days—even our non-dancer relatives looked incredible on stage!',
+        1,
+      ],
     ];
-    const stmt = db.prepare(`
-      INSERT INTO testimonials (name, role, rating, quote, is_sample)
-      VALUES (@name, @role, @rating, @quote, @is_sample)
-    `);
-    for (const t of testimonials) stmt.run(t);
+    for (const t of testimonials) {
+      await query(
+        `INSERT INTO testimonials (name, role, rating, quote, is_sample) VALUES ($1, $2, $3, $4, $5)`,
+        t
+      );
+    }
   }
 
   // 8. Seed FAQs
-  const faqCount = db.prepare('SELECT COUNT(*) as count FROM faqs').get() as { count: number };
-  if (faqCount.count === 0) {
+  const faqCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM faqs');
+  if (Number(faqCount?.count || 0) === 0) {
     const faqs = [
-      {
-        question: 'Can complete beginners join without prior dance experience?',
-        answer:
-          'Absolutely! Over 60% of our students start with zero prior training. Our beginner batches focus on rhythm, basic grooves, and comfort before building into choreography.',
-        sort_order: 1,
-      },
-      {
-        question: 'How does the Free Trial Class work?',
-        answer:
-          'Simply submit the trial booking form on our website or message us on WhatsApp. You can attend one full session in your chosen style completely free before enrolling.',
-        sort_order: 2,
-      },
-      {
-        question: 'What should I wear and bring to my first class?',
-        answer:
-          'Wear comfortable, breathable athletic clothing and clean indoor sneakers (for Hip-Hop, Bollywood, Zumba) or bare feet/socks (for Contemporary & Classical). Bring a water bottle!',
-        sort_order: 3,
-      },
-      {
-        question: 'Do you offer custom Wedding Choreography packages?',
-        answer:
-          'Yes! We offer flexible studio and at-home choreography packages for couples, bridesmaids, groomsmen, and full family sangeet productions.',
-        sort_order: 4,
-      },
-      {
-        question: 'Are there separate batches for kids and adults?',
-        answer:
-          'Yes, our Kids Dance Classes (ages 4–11) run in dedicated age-appropriate batches with specialized instructors, separate from teen and adult batches.',
-        sort_order: 5,
-      },
+      [
+        'Can complete beginners join without prior dance experience?',
+        'Absolutely! Over 60% of our students start with zero prior training. Our beginner batches focus on rhythm, basic grooves, and comfort before building into choreography.',
+        1,
+      ],
+      [
+        'How does the Free Trial Class work?',
+        'Simply submit the trial booking form on our website or message us on WhatsApp. You can attend one full session in your chosen style completely free before enrolling.',
+        2,
+      ],
+      [
+        'What should I wear and bring to my first class?',
+        'Wear comfortable, breathable athletic clothing and clean indoor sneakers (for Hip-Hop, Bollywood, Zumba) or bare feet/socks (for Contemporary & Classical). Bring a water bottle!',
+        3,
+      ],
+      [
+        'Do you offer custom Wedding Choreography packages?',
+        'Yes! We offer flexible studio and at-home choreography packages for couples, bridesmaids, groomsmen, and full family sangeet productions.',
+        4,
+      ],
+      [
+        'Are there separate batches for kids and adults?',
+        'Yes, our Kids Dance Classes (ages 4–11) run in dedicated age-appropriate batches with specialized instructors, separate from teen and adult batches.',
+        5,
+      ],
     ];
-    const stmt = db.prepare(`
-      INSERT INTO faqs (question, answer, sort_order)
-      VALUES (@question, @answer, @sort_order)
-    `);
-    for (const f of faqs) stmt.run(f);
+    for (const f of faqs) {
+      await query(`INSERT INTO faqs (question, answer, sort_order) VALUES ($1, $2, $3)`, f);
+    }
   }
 
-  // 9. Seed sample enquiry so admin dashboard has realistic initial state
-  const enqCount = db.prepare('SELECT COUNT(*) as count FROM enquiries').get() as { count: number };
-  if (enqCount.count === 0) {
-    db.prepare(`
-      INSERT INTO enquiries (student_name, parent_name, phone, email, preferred_style, age_group, preferred_batch, message, source, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      'Riya Verma (Sample)',
-      'Kavita Verma',
-      '+91 98111 22334',
-      'kavita.sample@example.com',
-      'Kids Dance Classes',
-      '4 – 11 Years',
-      'Tue / Thu / Sat • 4:30 PM – 5:20 PM',
-      'Looking for a weekend/evening trial class for my 7-year-old daughter.',
-      'Trial Form',
-      'New'
+  // 9. Seed sample enquiry
+  const enqCount = await queryOne<{ count: string }>('SELECT COUNT(*) as count FROM enquiries');
+  if (Number(enqCount?.count || 0) === 0) {
+    await query(
+      `INSERT INTO enquiries (student_name, parent_name, phone, email, preferred_style, age_group, preferred_batch, message, source, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        'Riya Verma (Sample)',
+        'Kavita Verma',
+        '+91 98111 22334',
+        'kavita.sample@example.com',
+        'Kids Dance Classes',
+        '4 – 11 Years',
+        'Tue / Thu / Sat • 4:30 PM – 5:20 PM',
+        'Looking for a weekend/evening trial class for my 7-year-old daughter.',
+        'Trial Form',
+        'New',
+      ]
     );
   }
 }

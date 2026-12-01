@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { query } from './db.js';
 import { DanceClass, Instructor, TimetableBatch, FAQ } from '../src/types.js';
 
 export interface BotSession {
@@ -15,8 +15,8 @@ export interface BotResponse {
   bookingCreated?: boolean;
 }
 
-function getSettings(): Record<string, string> {
-  const rows = db.prepare('SELECT key, value FROM site_settings').all() as { key: string; value: string }[];
+async function getSettings(): Promise<Record<string, string>> {
+  const rows = await query<{ key: string; value: string }>('SELECT key, value FROM site_settings');
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;
   return map;
@@ -31,7 +31,7 @@ export async function sendOwnerNotification(payload: {
   message?: string;
   source?: string;
 }): Promise<{ sent: boolean; channel?: string; error?: string }> {
-  const settings = getSettings();
+  const settings = await getSettings();
   const botToken = settings.telegram_bot_token || process.env.TELEGRAM_BOT_TOKEN || '';
   const chatId = settings.telegram_chat_id || process.env.TELEGRAM_CHAT_ID || '';
 
@@ -80,21 +80,14 @@ export async function handleAssistantMessage(
   const lower = msg.toLowerCase();
   const session: BotSession = incomingSession ? { ...incomingSession } : { step: 'idle' };
 
-  const settings = getSettings();
-  const classes = db
-    .prepare('SELECT * FROM dance_classes WHERE active = 1 ORDER BY sort_order ASC')
-    .all() as DanceClass[];
-  const batches = db
-    .prepare('SELECT * FROM timetable_batches WHERE active = 1 ORDER BY id ASC')
-    .all() as TimetableBatch[];
-  const instructors = db
-    .prepare('SELECT * FROM instructors WHERE active = 1 ORDER BY sort_order ASC')
-    .all() as Instructor[];
-  const faqs = db
-    .prepare('SELECT * FROM faqs WHERE active = 1 ORDER BY sort_order ASC')
-    .all() as FAQ[];
+  const [settings, classes, batches, instructors, faqs] = await Promise.all([
+    getSettings(),
+    query<DanceClass>('SELECT * FROM dance_classes WHERE active = 1 ORDER BY sort_order ASC'),
+    query<TimetableBatch>('SELECT * FROM timetable_batches WHERE active = 1 ORDER BY id ASC'),
+    query<Instructor>('SELECT * FROM instructors WHERE active = 1 ORDER BY sort_order ASC'),
+    query<FAQ>('SELECT * FROM faqs WHERE active = 1 ORDER BY sort_order ASC'),
+  ]);
 
-  // Allow cancelling an active booking flow
   if (session.step !== 'idle' && (lower === 'cancel' || lower === 'stop' || lower === 'reset')) {
     return {
       reply: 'No problem! Booking cancelled. Ask me anything about our classes, fees, timings, or instructors.',
@@ -103,7 +96,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Multi-step booking flow
   if (session.step === 'awaiting_style') {
     const matchedClass = classes.find(
       (c) => lower.includes(c.title.toLowerCase()) || c.title.toLowerCase().includes(lower)
@@ -143,10 +135,11 @@ export async function handleAssistantMessage(
     const style = session.style || 'General Trial';
     const ageGroup = msg;
 
-    db.prepare(
+    await query(
       `INSERT INTO enquiries (student_name, parent_name, phone, email, preferred_style, age_group, preferred_batch, message, source, status)
-       VALUES (?, '', ?, '', ?, ?, '', 'Booked via AI Studio Assistant', 'AI Assistant', 'New')`
-    ).run(studentName, phone, style, ageGroup);
+       VALUES ($1, '', $2, '', $3, $4, '', 'Booked via AI Studio Assistant', 'AI Assistant', 'New')`,
+      [studentName, phone, style, ageGroup]
+    );
 
     await sendOwnerNotification({
       student_name: studentName,
@@ -165,7 +158,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Trigger booking flow
   if (
     lower.includes('book') ||
     lower.includes('trial') ||
@@ -187,7 +179,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Specific dance class lookup
   const specificClass = classes.find(
     (c) => lower.includes(c.title.toLowerCase()) || lower.includes(c.slug.replace('-', ' '))
   );
@@ -210,7 +201,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Fees query
   if (lower.includes('fee') || lower.includes('price') || lower.includes('cost') || lower.includes('charge')) {
     const feeLines = classes.map((c) => `• ${c.title}: ${c.monthly_fee}`).join('\n');
     return {
@@ -220,7 +210,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Timings / Batches query
   if (lower.includes('time') || lower.includes('timing') || lower.includes('batch') || lower.includes('schedule')) {
     const filtered = specificClass
       ? batches.filter((b) => b.dance_style.toLowerCase() === specificClass.title.toLowerCase())
@@ -236,7 +225,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Instructors query
   if (lower.includes('instructor') || lower.includes('teacher') || lower.includes('faculty') || lower.includes('choreographer')) {
     const list = instructors
       .map((i) => `• ${i.name} — ${i.specialisation} (${i.experience})`)
@@ -248,7 +236,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Contact / Address / Hours
   if (
     lower.includes('address') ||
     lower.includes('location') ||
@@ -265,7 +252,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // All Classes query
   if (lower.includes('class') || lower.includes('style') || lower.includes('offer') || lower.includes('dance')) {
     const list = classes.map((c) => `• ${c.title} (${c.age_group}) — ${c.monthly_fee}`).join('\n');
     return {
@@ -275,7 +261,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // FAQ fuzzy match
   const matchedFaq = faqs.find((f) =>
     f.question
       .toLowerCase()
@@ -290,7 +275,6 @@ export async function handleAssistantMessage(
     };
   }
 
-  // Optional Free-Tier Gemini fallback if configured
   const geminiKey = settings.gemini_api_key || process.env.GEMINI_API_KEY || '';
   if (geminiKey) {
     try {
@@ -324,7 +308,7 @@ Address: ${settings.contact_address}, Hours: ${settings.opening_hours}, Phone: $
         }
       }
     } catch {
-      // Fall back to deterministic reply below
+      // Fall back below
     }
   }
 

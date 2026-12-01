@@ -1,26 +1,46 @@
-import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
+import dotenv from 'dotenv';
 import path from 'node:path';
+import { Pool, QueryResultRow } from 'pg';
 
-const dataDir = path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
+dotenv.config();
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error('DATABASE_URL is not set. Run `neon deploy` or set DATABASE_URL in .env.local.');
 }
 
-const dbPath = path.join(dataDir, 'academy.db');
-export const db = new DatabaseSync(dbPath);
+export const pool = new Pool({
+  connectionString,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+});
 
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA foreign_keys = ON;');
+export async function query<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params: unknown[] = []
+): Promise<T[]> {
+  const res = await pool.query<T>(text, params);
+  return res.rows;
+}
 
-export function initSchema() {
-  db.exec(`
+export async function queryOne<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params: unknown[] = []
+): Promise<T | undefined> {
+  const rows = await query<T>(text, params);
+  return rows[0];
+}
+
+export async function initSchema(): Promise<void> {
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS admins (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       name TEXT NOT NULL,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS site_settings (
@@ -29,7 +49,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS dance_classes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       title TEXT NOT NULL,
       slug TEXT UNIQUE NOT NULL,
       short_description TEXT NOT NULL,
@@ -45,7 +65,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS instructors (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
       specialisation TEXT NOT NULL,
       experience TEXT NOT NULL,
@@ -57,7 +77,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS timetable_batches (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       dance_style TEXT NOT NULL,
       days TEXT NOT NULL,
       timings TEXT NOT NULL,
@@ -70,7 +90,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS gallery_items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       title TEXT NOT NULL,
       category TEXT NOT NULL,
       image_url TEXT NOT NULL,
@@ -80,7 +100,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS testimonials (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
       role TEXT NOT NULL,
       rating INTEGER DEFAULT 5,
@@ -90,7 +110,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS faqs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       question TEXT NOT NULL,
       answer TEXT NOT NULL,
       sort_order INTEGER DEFAULT 0,
@@ -98,7 +118,7 @@ export function initSchema() {
     );
 
     CREATE TABLE IF NOT EXISTS enquiries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       student_name TEXT NOT NULL,
       parent_name TEXT DEFAULT '',
       phone TEXT NOT NULL,
@@ -110,13 +130,13 @@ export function initSchema() {
       source TEXT DEFAULT 'Trial Form',
       status TEXT DEFAULT 'New',
       admin_notes TEXT DEFAULT '',
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS newsletter_subscribers (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      id SERIAL PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
   `);
 }

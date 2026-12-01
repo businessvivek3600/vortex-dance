@@ -3,4 +3,6 @@ dist/
 data/
 public/uploads/
 .env
+.env.local
+.neon
 .DS_Store
