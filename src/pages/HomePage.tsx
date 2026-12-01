@@ -54,7 +54,7 @@ export function HomePage() {
   return (
     <div className="bg-[#070709] text-white overflow-x-hidden">
       {/* 1. HERO SECTION */}
-      <section className="relative min-h-screen flex items-center justify-center pt-24 pb-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
+      <section className="relative min-h-[92vh] sm:min-h-screen flex items-center justify-center pt-20 pb-20 sm:pt-24 sm:pb-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
         {/* Background Media */}
         {settings.hero_video_url ? (
           <video
@@ -63,7 +63,7 @@ export function HomePage() {
             muted
             playsInline
             poster={settings.hero_image || '/images/hero-dance.jpg'}
-            className="absolute inset-0 w-full h-full object-cover opacity-65"
+            className="absolute inset-0 w-full h-full object-cover opacity-90 brightness-110"
           >
             <source src={settings.hero_video_url} type="video/mp4" />
           </video>
@@ -73,43 +73,43 @@ export function HomePage() {
             alt="Dancers performing in studio lighting"
             fetchPriority="high"
             decoding="async"
-            className="absolute inset-0 w-full h-full object-cover opacity-70 animate-slow-zoom"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-90 brightness-110 animate-slow-zoom"
           />
         )}
 
-        {/* Editorial Overlays */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#070709]/80 via-[#070709]/45 to-[#070709]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#070709]/90 via-transparent to-[#070709]/60" />
+        {/* Editorial Overlays (balanced so dancers remain vivid & bright) */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#070709]/55 via-[#070709]/20 to-[#070709]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070709]/70 via-[#070709]/20 to-transparent" />
 
-        <div className="relative z-10 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
-          <div className="lg:col-span-8 space-y-6">
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-mono-label uppercase tracking-[0.2em] text-purple-300">
-              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+        <div className="relative z-10 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-end">
+          <div className="lg:col-span-8 space-y-4 sm:space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-[10px] sm:text-xs font-mono-label uppercase tracking-[0.18em] text-purple-200">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-orange-500 animate-pulse" />
               {settings.academy_name}
             </div>
 
-            <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.02] text-white">
+            <h1 className="font-display text-[26px] sm:text-5xl lg:text-7xl font-extrabold tracking-tight leading-[1.08] text-white drop-shadow-lg">
               {settings.hero_headline}
             </h1>
 
-            <p className="text-base sm:text-xl text-zinc-300 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-lg lg:text-xl text-zinc-200 max-w-2xl leading-relaxed drop-shadow">
               {settings.hero_subheadline}
             </p>
 
-            <div className="pt-3 flex flex-wrap items-center gap-4">
+            <div className="pt-2 sm:pt-3 flex flex-wrap items-center gap-3 sm:gap-4">
               <Link
                 to="/classes"
-                className="inline-flex items-center gap-2.5 px-7 py-4 rounded-full bg-white text-black font-semibold text-sm hover:bg-zinc-200 transition-all shadow-xl"
+                className="inline-flex items-center gap-2 px-5 py-3 sm:px-7 sm:py-4 rounded-full bg-white text-black font-semibold text-xs sm:text-sm hover:bg-zinc-200 transition-all shadow-xl"
               >
                 Explore Our Classes
-                <ArrowUpRight className="w-4 h-4" />
+                <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </Link>
 
               <button
                 onClick={() => openTrialModal()}
-                className="inline-flex items-center gap-2.5 px-7 py-4 rounded-full bg-gradient-to-r from-purple-600 to-orange-500 hover:from-purple-500 hover:to-orange-400 text-white font-semibold text-sm shadow-2xl shadow-purple-600/30 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 sm:px-7 sm:py-4 rounded-full bg-gradient-to-r from-purple-600 to-orange-500 hover:from-purple-500 hover:to-orange-400 text-white font-semibold text-xs sm:text-sm shadow-2xl shadow-purple-600/30 transition-all cursor-pointer"
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 Book a Free Trial
               </button>
             </div>

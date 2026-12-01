@@ -103,12 +103,12 @@ export function WhatsAppAssistant() {
   return (
     <>
       {/* Floating Action Buttons */}
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
+      <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2.5 sm:gap-3">
         {enabled && (
           <button
             onClick={() => setOpen((o) => !o)}
             aria-label="Open Studio Assistant"
-            className="group flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#121218]/95 backdrop-blur-xl border border-purple-500/40 text-white shadow-2xl shadow-purple-900/40 hover:border-purple-400 transition-all cursor-pointer"
+            className="group flex items-center gap-2.5 p-2 sm:px-4 sm:py-3 rounded-full bg-[#121218]/95 backdrop-blur-xl border border-purple-500/40 text-white shadow-2xl shadow-purple-900/40 hover:border-purple-400 transition-all cursor-pointer"
           >
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-purple-600 to-orange-500 flex items-center justify-center">
               <Bot className="w-4 h-4 text-white" />
@@ -124,9 +124,9 @@ export function WhatsAppAssistant() {
           target="_blank"
           rel="noreferrer"
           aria-label="Chat on WhatsApp"
-          className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white flex items-center justify-center shadow-2xl shadow-emerald-600/40 hover:scale-105 transition-all"
+          className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white flex items-center justify-center shadow-2xl shadow-emerald-600/40 hover:scale-105 transition-all"
         >
-          <MessageCircle className="w-7 h-7" />
+          <MessageCircle className="w-5 h-5 sm:w-7 sm:h-7" />
         </a>
       </div>
 
