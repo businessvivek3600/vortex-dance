@@ -67,6 +67,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.get('/api/public/bootstrap', async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
   const [settings, classes, instructors, batches, gallery, testimonials, faqs] = await Promise.all([
     getSettingsMap(),
     query('SELECT * FROM dance_classes WHERE active = 1 ORDER BY sort_order ASC, id ASC'),

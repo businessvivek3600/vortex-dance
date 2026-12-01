@@ -21,15 +21,28 @@ export function HomePage() {
   const { data, openTrialModal } = useSite();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  if (!data) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#070709]">
-        <div className="w-10 h-10 rounded-full border-2 border-purple-500 border-t-transparent animate-spin" />
-      </div>
-    );
-  }
-
-  const { settings, classes, instructors, batches, gallery, testimonials, faqs } = data;
+  const settings = data?.settings || {
+    academy_name: 'Vortex Dance Academy',
+    hero_headline: 'MOVE WITH PASSION. DANCE WITH PURPOSE.',
+    hero_subheadline:
+      'Discover your potential, express yourself and become part of a community that lives and breathes dance.',
+    hero_image: '/images/hero-dance.jpg',
+    hero_video_url: '',
+    about_title: 'Where Rhythm Meets Precision & Artistry',
+    about_story: '',
+    about_mission: '',
+    about_philosophy: '',
+    about_image: '/images/about-studio.jpg',
+    stats: '[]',
+    instagram_handle: '@vortexdanceacademy',
+    instagram_url: 'https://instagram.com',
+  };
+  const classes = data?.classes || [];
+  const instructors = data?.instructors || [];
+  const batches = data?.batches || [];
+  const gallery = data?.gallery || [];
+  const testimonials = data?.testimonials || [];
+  const faqs = data?.faqs || [];
 
   let stats: StatItem[] = [];
   try {
@@ -58,6 +71,8 @@ export function HomePage() {
           <img
             src={settings.hero_image || '/images/hero-dance.jpg'}
             alt="Dancers performing in studio lighting"
+            fetchPriority="high"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover opacity-70 animate-slow-zoom"
           />
         )}
